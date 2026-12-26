@@ -1730,4 +1730,52 @@ window.cd58Export=()=>{const blob=new Blob([JSON.stringify({version:'V58',settin
 function init(){new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script></body></html>
+</script>
+<script>
+/* CD33 : préparation locale des contrôles */
+(()=>{
+const seed=[], key='cd33.verifs.lot1.v1',id='verifs-lot1', q=s=>document.querySelector('#lot33 '+s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let rows=seed,visible=[],status='';
+try{rows=JSON.parse(localStorage.getItem(key))||seed}catch{}
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(rows));status='Enregistré sur cet appareil'}catch{status='Stockage indisponible • exporter avant de quitter'}};
+function mount(){
+document.getElementById('content').innerHTML=`<section id="lot33">
+<style>
+#lot33{color:#243448;min-width:0}#lot33 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+#lot33 button,#lot33 select,#lot33 input,#lot33 label{border:1px solid #d6dde4;border-radius:9px;padding:10px;background:white;color:#243448;font:inherit;max-width:100%}
+#lot33 button,#lot33 label{cursor:pointer;font-weight:650}#lot33 label,#lot33 button.sel{background:#19344b;color:white}#lot33 .bar b{padding:10px 16px;background:#fff2e7;border-radius:10px}#lot33 table{width:100%;border-collapse:collapse;font-size:13px}#lot33 td,#lot33 th{text-align:left;padding:10px 6px;border-bottom:1px solid #edf0f3;white-space:normal}#lot33 th{position:sticky;top:0;background:#19344b;color:white}#lot33 small{display:block;color:#a54b04}#lot33 .scroll{overflow:auto;max-height:58vh}#lot33 h2{margin:8px 0}#lot33 .muted{font-size:13px;color:#516477}
+</style>
+<small>COMMISSION COMPÉTITIONS &nbsp; / &nbsp; PRÉPARATION</small><h2>Vérificateurs</h2>
+<p class="muted">Test du 12 et 13 décembre 2026 · Jeunes et seniors · Données locales, sans envoi ni synchronisation.</p>
+<div class="bar"><label>Importer le week-end<input hidden type="file" accept=".json" id="imp"></label><button id="backup">Sauvegarder le lot</button><button id="csv">Exporter la sélection CSV</button><button id="clear">Effacer le lot local</button></div>
+<details id="pastebox"><summary style="cursor:pointer">Coller un lot JSON sur cet appareil</summary><textarea aria-label="Lot JSON local" spellcheck="false" style="width:100%" rows="3"></textarea><button id="loadtext">Charger localement</button></details><div role="status" id="msg"></div><div class="bar" id="tot"></div><div class="bar" id="people"></div>
+<div class="bar"><input id="query" placeholder="Club, division, n°…" aria-label="Recherche"><select id="day"><option value="">Les deux jours</option><option value="12">Samedi</option><option value="13">Dimanche</option></select><select id="flag"><option value="">Toutes les rencontres</option><option value="1">À revoir uniquement</option></select><button id="reset">Réinitialiser les filtres</button></div>
+<div id="count"></div><div class="scroll"><table><thead><tr><th>Date et heure</th><th>Division · poule · n°</th><th>Recevant</th><th>Visiteur</th><th>Affectation</th></tr></thead><tbody></tbody></table></div></section>`;
+let who='';
+const draw=()=>{
+const names=[...new Set(rows.map(r=>r[0]))].sort(), nb=f=>rows.filter(f).length;
+q('#msg').textContent=rows.length?status:'Importer le fichier JSON du week-end pour afficher les affectations.';
+q('#tot').innerHTML=[rows.length+' rencontres',nb(r=>r[3].includes('U'))+' jeunes',nb(r=>!r[3].includes('U'))+' seniors',nb(r=>r[8])+' à revoir'].map(x=>'<b>'+x+'</b>').join('');
+q('#people').innerHTML=['',...names].map(n=>'<button class="'+(who===n?'sel':'')+'">'+esc(n||'Tous')+' · '+nb(r=>!n||r[0]===n)+'</button>').join('');
+Array.from(q('#people').children).forEach((b,i)=>b.onclick=()=>{who=names[i-1]||'';draw()});
+visible=rows.filter(r=>(!who||who===r[0])&&r[1].startsWith(q('#day').value)&&(!q('#flag').value||r[8])&&r.join(' ').toLowerCase().includes(q('#query').value.toLowerCase().trim())).sort((a,b)=>(a[1]+a[2]).localeCompare(b[1]+b[2]));
+q('#count').textContent=visible.length+' / '+rows.length+' rencontres';
+q('tbody').innerHTML=visible.map(r=>'<tr><td>'+esc(r[1].slice(0,5)+' '+r[2])+'</td><td>'+esc(r[3]+' · '+r[4]+' · '+r[5])+'<small>'+esc(r[8])+'</small></td><td>'+esc(r[6])+'</td><td>'+esc(r[7])+'</td><td><select aria-label="Affectation '+esc(r[9])+'">'+[...new Set([...names,...rows.map(x=>x[10]||x[0])])].map(n=>'<option '+(r[0]===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></td></tr>').join('');
+q('tbody').querySelectorAll('select').forEach((s,i)=>s.onchange=()=>{let r=visible[i];r[10]=r[10]||r[0];r[0]=s.value;save();draw()});
+};
+q('#reset').onclick=()=>{who=q('#query').value=q('#day').value=q('#flag').value='';draw()};
+for(let k of ['#query','#day','#flag'])q(k).oninput=draw;
+function importLot(raw){try{const a=JSON.parse(raw);if(!Array.isArray(a)||a.length!==233||!a.every(r=>Array.isArray(r)&&[10,11].includes(r.length)&&r.every(v=>typeof v==='string'&&v.length<180)&&['12/12/2026','13/12/2026'].includes(r[1])&&r[9]&&r[0])||new Set(a.map(r=>r[9])).size!==233)throw Error();if(!rows.length||confirm('Remplacer les affectations locales par ce lot ?')){rows=a;save();q('#reset').click()}}catch{q('#msg').textContent='Fichier refusé. Vérifier le format et les 233 références uniques.'}}
+q('#imp').onchange=async e=>{importLot(await e.target.files[0].text());e.target.value=''};q('#loadtext').onclick=()=>{importLot(q('textarea').value);q('textarea').value='';q('#pastebox').open=false};
+q('#clear').onclick=()=>{if(confirm('Effacer les affectations de ce navigateur ?')){rows=[];save();q('#reset').click()}};
+function download(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+q('#backup').onclick=()=>rows.length&&download('CD33_decembre.json',JSON.stringify(rows));
+q('#csv').onclick=()=>download('CD33_selection.csv','\ufeff'+[['Vérificateur','Date','Heure','Division','Poule','Numéro','Recevant','Visiteur','Attention','Référence'],...visible].map(r=>r.slice(0,10).map(v=>'"'+v.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n'));
+draw()
+}
+const prev=render;
+render=function(...args){const result=prev.apply(this,args);if(role==='cd33'){const menu=document.getElementById('menu');if(menu&&!menu.querySelector('#lot33nav')){const b=document.createElement('button');b.id='lot33nav';b.textContent='📋 Vérificateurs';b.onclick=()=>openPage(id);menu.append(b)}if(page===id){menu.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.id==='lot33nav'));mount()}}return result};
+if(location.hash==='#verificateurs'){setRole('cd33');openPage(id)}else if(role==='cd33')render();
+})();
+</script>
+</body></html>

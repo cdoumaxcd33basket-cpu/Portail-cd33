@@ -1778,4 +1778,84 @@ render=function(...args){const result=prev.apply(this,args);if(role==='cd33'){co
 if(location.hash==='#verificateurs'){setRole('cd33');openPage(id)}else if(role==='cd33')render();
 })();
 </script>
+<script>
+(()=>{
+const page2='mes-verifications',k='cd33.controles.demo.dec26.v2',lot='cd33.verifs.lot1.v1',el=id=>document.getElementById(id),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),read=(key,d)=>JSON.parse(localStorage.getItem(key)||'null')||d;
+const labels=['À contrôler','Conforme','Anomalie','Feuille indisponible','Avis demandé'],colors=['#475569','#087865','#ae4809','#ae233f','#693caa'];
+const opts=a=>a.map(x=>'<option>'+e(x)+'</option>').join('');
+function show(){
+const root=el('content'),rows=read(lot,[]),names=[...new Set(rows.map(r=>r[0]))].sort();
+root.innerHTML=`<section id="mc2">
+<style>
+#mc2{color:#172e43;font-size:14px;min-width:0}#mc2 *{box-sizing:border-box}#mc2 h2,#mc2 h3{margin:8px 0}#mc2 .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}#mc2 .spread{justify-content:space-between}#mc2 small{color:#556777;font-size:13px}#mc2 button,#mc2 input,#mc2 select,#mc2 textarea{border:1px solid #d6dfe5;border-radius:10px;padding:10px 12px;background:white;color:#20384e;font:inherit;max-width:100%}#mc2 button{cursor:pointer;font-weight:650}#mc2 button:hover,#mc2 button.on{box-shadow:inset 0 0 0 2px #f47b20}#mc2 .primary{color:white;background:#143651}#mc2 .ok{background:#087865;color:white}#mc2 .box{border:1px solid #dce5eb;border-radius:15px;padding:16px;margin:12px 0;background:#f7fafc}#mc2 .stat{flex:1 0 102px;text-align:left;font-size:12px;min-height:77px}#mc2 .stat b{display:block;font-size:23px;margin-bottom:4px}#mc2 .game{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;margin:6px 0;flex-wrap:wrap}#mc2 .game small{display:block;margin-bottom:5px}#mc2 .note{border-left:3px solid #ee7823;padding:9px;background:#fff3e7;margin:9px 0;overflow-wrap:anywhere}#mc2 textarea{width:100%;margin-top:6px}#mc2 progress{width:100%;accent-color:#087865}#mc2 #mcList{max-height:450px;overflow:auto}#mc2 form{padding:10px;background:white;border-radius:12px}
+</style>
+<small>ÉLUS & BÉNÉVOLES　/　TEST DU 12–13 DÉCEMBRE 2026</small>
+<div class="line spread"><h2>Mes vérifications</h2><label>Profil simulé <select id="mcWho">${opts(names)}</select></label></div>
+<small>Essai sur cet appareil uniquement. Aucun envoi, aucune écriture dans FBI ou dans le tableau des pénalités. Utiliser des exemples sans données personnelles.</small>
+<div id="mcStats" class="line"></div><div id="mcProgress"></div><div id="mcMsg" role="status"></div><div id="mcCard"></div>
+<div class="line"><button id="mcAll">Toutes</button><input id="mcFind" placeholder="Club, division, numéro…" aria-label="Rechercher une rencontre"><select id="mcDay"><option value="">Les deux jours</option><option value="12">Samedi</option><option value="13">Dimanche</option></select><span id="mcCount"></span></div>
+<div id="mcList"></div><div class="line spread"><button id="mcAdmin">Préparation du week-end</button><button id="mcReset">Réinitialiser ce profil</button></div></section>`;
+el('mcAdmin').onclick=()=>{setRole('cd33');openPage('verifs-lot1')};
+if(!names.length){el('mcCard').innerHTML='<p class="note">Aucune rencontre chargée ici. Utilise le profil Chrome où le lot de décembre a été préparé.</p>';return}
+const who=el('mcWho'),search=el('mcFind'),day=el('mcDay');
+who.value=names.includes(localStorage.getItem(k+'.profil'))?localStorage.getItem(k+'.profil'):names[0];
+let games,active,filter=-1,db=read(k,{});
+const state=r=>db[r[9]]?.s||0;
+function subset(){return games.filter(r=>r[1].startsWith(day.value)&&r.slice(3,8).join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))}
+function list(){
+const a=subset().filter(r=>filter<0||state(r)===filter);
+el('mcCount').textContent=a.length+' / '+games.length;
+el('mcList').innerHTML=a.map(r=>`<button class="game ${r===active?'on':''}"><span><small>${e(r[1].slice(0,5)+' · '+r[2]+' · '+r[3]+' · '+r[4]+' · n° '+r[5])}</small>${e(r[6])} / ${e(r[7])}</span><strong style="color:${colors[state(r)]}">${labels[state(r)]} ›</strong></button>`).join('')||'<p>Aucune rencontre pour ces filtres.</p>';
+Array.from(el('mcList').children).forEach((b,i)=>b.onclick=()=>{if(a[i]){active=a[i];draw();el('mcCard').scrollIntoView({block:'center'})}})
+}
+function write(key,v){
+const fresh=read(k,{});if(JSON.stringify(fresh[key])!==JSON.stringify(db[key])){alert('Ce match a changé dans un autre onglet. Recharge la page.');return false}
+if(v)fresh[key]=v;else delete fresh[key];
+try{localStorage.setItem(k,JSON.stringify(fresh));db=fresh;return true}catch{alert('Enregistrement impossible sur cet appareil.');return false}
+}
+function record(s,notes=[],advance=false){
+const r=active;if(!write(r[9],s?{s,notes,by:who.value,time:new Date().toLocaleString('fr-FR')}:null))return;
+if(advance){const a=subset(),i=a.indexOf(r);active=[...a.slice(i+1),...a.slice(0,i)].find(x=>!state(x))||null;filter=0}
+draw();el('mcMsg').textContent='N° '+r[5]+' · '+labels[s]+' · enregistré localement';
+}
+function form(s){
+const anomaly=s===2;
+el('mcForm').innerHTML=`<form><h3>${anomaly?'Signaler une anomalie':'Demander un avis • simulation'}</h3>
+${anomaly?'<div class="line"><select required aria-label="Club concerné"><option value="">Club concerné…</option>'+opts(active.slice(6,8))+'</select><select required aria-label="Motif"><option value="">Motif…</option>'+opts(['Prévention','Absence de délégué','Délégué non conforme','Feuille de marque non conforme','Licence non conforme à la fonction','Joueur non qualifié','Joueur non surclassé','Joueur brûlé','Règles de participation','Licence non présentée','Joueur qualifié hors délais','Faute technique banc','Faute disqualifiante sans rapport','Forfait','Forfait général','Autre'])+'</select></div>':''}
+<label>${anomaly?'Précisions':'Question pour Ludovic ou Cécile'}<textarea maxlength="500" ${anomaly?'':'required'}></textarea></label><div class="line"><button class="primary">Enregistrer le test</button><button type="button" id="mcCancel">Annuler</button></div></form>`;
+el('mcCancel').onclick=()=>el('mcForm').replaceChildren();
+el('mcForm').firstChild.onsubmit=ev=>{ev.preventDefault();const f=ev.target,txt=f.querySelector('textarea').value.trim(),a=[...f.querySelectorAll('select')].map(x=>x.value);if(!txt&&(!anomaly||a[1]==='Autre'))return alert('Ajoute une précision.');record(s,[...(db[active[9]]?.notes||[]),[...a,txt].filter(Boolean).join(' · ')])}
+}
+function draw(){
+el('mcMsg').textContent='';
+let counts=labels.map((_,i)=>games.filter(r=>state(r)===i).length);
+el('mcStats').innerHTML=labels.map((l,i)=>`<button class="stat ${filter===i?'on':''}" style="color:${colors[i]}"><b>${counts[i]}</b>${l}</button>`).join('');
+Array.from(el('mcStats').children).forEach((b,i)=>b.onclick=()=>{filter=i;choose()});
+el('mcProgress').innerHTML='<small>'+ (games.length-counts[0])+' sur '+games.length+' examinées · '+(counts[3]+counts[4])+' en attente</small><progress max="'+games.length+'" value="'+(games.length-counts[0])+'"></progress>';
+list();const r=active,c=el('mcCard');if(!r){c.innerHTML='<p class="box">Aucune rencontre pour cette sélection. Consulte les autres statuts ou clique sur « Toutes ».</p>';return}
+const d=db[r[9]],s=state(r);
+c.innerHTML=`<div class="box"><div class="line spread"><strong>${e(r[3]+' · '+r[4]+' · N° '+r[5])}</strong><span>${e(r[1]+' à '+r[2])}</span></div>
+<h3>${e(r[6])} / ${e(r[7])}</h3><b style="color:${colors[s]}">${labels[s]}</b> <small>${d?e(d.by+' · '+d.time):''}</small>
+${[r[8],...(d?.notes||[])].filter(Boolean).map(x=>'<div class="note">'+e(x)+'</div>').join('')}
+<div class="line">${!s?'<button class="ok" id="mcOk">RAS · suivante</button>':''}${!s||s===2?'<button id="mcAn">'+(s?'Ajouter une anomalie':'Signaler une anomalie')+'</button>':''}${!s?'<button id="mcMissing">Feuille indisponible</button><button id="mcAsk">Demander un avis</button>':'<button id="mcUndo">Rouvrir le contrôle</button>'}<button id="mcNext">Suivante →</button></div><div id="mcForm"></div></div>`;
+const bind=(id,fn)=>{if(el(id))el(id).onclick=fn};
+bind('mcOk',()=>record(1,[],true));bind('mcMissing',()=>record(3,[],true));bind('mcAn',()=>form(2));bind('mcAsk',()=>form(4));bind('mcUndo',()=>{if(confirm('Effacer le résultat de ce test et rouvrir cette rencontre ?'))record(0)});
+bind('mcNext',()=>{const a=subset(),i=a.indexOf(r);active=[...a.slice(i+1),...a.slice(0,i)].find(x=>!state(x))||null;filter=0;draw()})
+}
+function choose(){active=subset().find(r=>filter<0||state(r)===filter);draw()}
+function start(){localStorage.setItem(k+'.profil',who.value);games=rows.filter(r=>r[0]===who.value).sort((a,b)=>(a[1]+a[2]).localeCompare(b[1]+b[2]));filter=-1;search.value=day.value='';active=games.find(r=>!state(r))||games[0];draw()}
+who.onchange=start;day.onchange=search.oninput=choose;el('mcAll').onclick=()=>{filter=-1;day.value=search.value='';choose()};
+el('mcReset').onclick=()=>{if(confirm('Effacer uniquement les essais réalisés par '+who.value+' sur les rencontres de ce profil ?')){db=read(k,{});for(const r of games)if(db[r[9]]?.by===who.value)delete db[r[9]];localStorage.setItem(k,JSON.stringify(db));start()}};
+start()
+}
+const prev=render;
+render=function(...args){
+if(role==='benevoles'&&page===page2){page='frais';try{prev.apply(this,args)}finally{page=page2}show()}else prev.apply(this,args);
+const menu=el('menu');
+if(role==='benevoles'&&menu&&!el('mcNav')){const b=document.createElement('button');b.id='mcNav';b.textContent='📋 Mes vérifications';b.onclick=()=>openPage(page2);if(page===page2){menu.querySelectorAll('.active').forEach(x=>x.classList.remove('active'));b.className='active'}menu.prepend(b)}
+if(role==='cd33'&&el('lot33')&&!el('mcDemo')){const b=document.createElement('button');b.id='mcDemo';b.textContent='Tester un profil vérificateur';b.onclick=()=>{setRole('benevoles');openPage(page2)};el('lot33').querySelector('.bar').prepend(b)}
+};
+if(location.hash==='#mes-verifications'){setRole('benevoles');openPage(page2)}else if(role==='cd33'||role==='benevoles')render()
+})();
+</script>
 </body></html>
